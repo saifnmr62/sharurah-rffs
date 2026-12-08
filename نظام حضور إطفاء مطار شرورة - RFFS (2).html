@@ -1,0 +1,1617 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام حضور إطفاء مطار شرورة - RFFS | المدرب سيف محمد الكاملي</title>
+    
+    <!-- خط Tajawal العربي الاحترافي -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+    
+    <!-- أيقونات Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <!-- مكتبة Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Tajawal', 'sans-serif'],
+                    }
+                }
+            }
+        };
+    </script>
+
+    <!-- مكتبة توليد الباركود QRCodeJS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Tajawal', sans-serif;
+            background-color: #0B1120;
+            color: #F8FAFC;
+            overflow-x: hidden;
+        }
+
+        /* شريط تحذير السلامة وإطفاء المطارات */
+        .hazard-stripe {
+            background: repeating-linear-gradient(
+                -45deg,
+                #DC2626,
+                #DC2626 14px,
+                #FACC15 14px,
+                #FACC15 28px
+            );
+        }
+
+        /* تنسيق الباركود في الوسط */
+        #qrcode-box img, #qrcode-box canvas,
+        #fs-qrcode-box img, #fs-qrcode-box canvas {
+            margin: 0 auto !important;
+            display: block !important;
+            border-radius: 8px;
+        }
+
+        /* تنسيق الطباعة الرسمية لكشف الحضور */
+        @media print {
+            body {
+                background: #FFFFFF !important;
+                color: #000000 !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-only {
+                display: block !important;
+            }
+            .print-table {
+                width: 100% !important;
+                border-collapse: collapse !important;
+                margin-top: 16px !important;
+            }
+            .print-table th, .print-table td {
+                border: 1px solid #334155 !important;
+                padding: 8px 10px !important;
+                color: #000000 !important;
+                text-align: right !important;
+                font-size: 13px !important;
+            }
+            .print-table th {
+                background-color: #F1F5F9 !important;
+                font-weight: bold !important;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-yellow-400 selection:text-slate-950">
+
+    <!-- شريط التحذير العلوي -->
+    <div class="h-2 w-full hazard-stripe no-print"></div>
+
+    <!-- الترويسة الرئيسية للنظام -->
+    <header class="bg-slate-900/95 border-b border-slate-800 sticky top-0 z-30 backdrop-blur-md no-print shadow-lg">
+        <div class="max-w-7xl mx-auto px-4 py-3.5 flex flex-col md:flex-row items-center justify-between gap-3">
+            <!-- الشعار والمعلومات الرسمية -->
+            <div class="flex items-center gap-3.5 w-full md:w-auto">
+                <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br from-red-600 to-red-800 border-2 border-yellow-400 flex items-center justify-center shadow-lg shadow-red-600/20 shrink-0">
+                    <i class="fa-solid fa-fire-extinguisher text-2xl sm:text-3xl text-yellow-300"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="bg-red-600/20 text-red-400 border border-red-500/40 text-xs font-extrabold px-2.5 py-0.5 rounded-full">
+                            RFFS | SHW AIRPORT
+                        </span>
+                        <span id="sync-status-badge" class="bg-amber-500/20 text-amber-300 border border-amber-500/30 text-xs font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                            الوضع المحلي (اضبط الربط السحابي للجوالات)
+                        </span>
+                    </div>
+                    <h1 class="text-base sm:text-xl font-black text-white mt-1 leading-tight">
+                        مطار شرورة (SHW) — قسم الإطفاء والإنقاذ بالمطارات
+                    </h1>
+                    <p class="text-xs sm:text-sm text-yellow-400 font-bold mt-0.5">
+                        <i class="fa-solid fa-user-shield text-red-400 ml-1"></i>
+                        المدرب المشرف: <span class="text-white">سيف محمد الكاملي</span>
+                    </p>
+                </div>
+            </div>
+
+            <!-- أزرار التبديل بين لوحة المدرب وشاشة المتدرب -->
+            <div id="top-mode-switcher" class="flex items-center gap-2 bg-slate-800 p-1.5 rounded-xl border border-slate-700 w-full md:w-auto">
+                <button id="tab-host-btn" onclick="requestSwitchMode('host')" class="flex-1 md:flex-none px-4 py-2 rounded-lg text-sm font-extrabold transition flex items-center justify-center gap-2 bg-red-600 text-white shadow">
+                    <i class="fa-solid fa-chalkboard-user"></i>
+                    <span>لوحة المدرب (Host)</span>
+                </button>
+                <button id="tab-attendee-btn" onclick="requestSwitchMode('attendee')" class="flex-1 md:flex-none px-4 py-2 rounded-lg text-sm font-extrabold transition flex items-center justify-center gap-2 text-slate-300 hover:text-white hover:bg-slate-700">
+                    <i class="fa-solid fa-helmet-safety"></i>
+                    <span>تسجيل حضور مكافح</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ترويسة الطباعة الرسمية (تظهر فقط عند الطباعة) -->
+    <div class="hidden print-only p-6 border-b-2 border-black mb-4">
+        <div class="flex justify-between items-start">
+            <div>
+                <h1 class="text-xl font-bold">الهيئة العامة للطيران المدني / مطارات — مطار شرورة (SHW)</h1>
+                <h2 class="text-lg font-bold mt-1">قسم الإطفاء والإنقاذ بالمطارات (RFFS)</h2>
+                <p class="text-base font-semibold mt-1">كشف حضور دورة تدريبية رسمي</p>
+            </div>
+            <div class="text-left text-sm space-y-1">
+                <p><strong>المدرب المشرف:</strong> سيف محمد الكاملي</p>
+                <p id="print-course-name"></p>
+                <p id="print-course-date"></p>
+                <p id="print-course-code"></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- منطقة الإشعارات العائمة -->
+    <div id="toast-container" class="fixed bottom-5 left-5 right-5 sm:right-auto sm:w-96 z-50 flex flex-col gap-2 pointer-events-none no-print"></div>
+
+    <!-- المحتوى الرئيسي -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-6">
+
+        <!-- ========================================================= -->
+        <!-- أولاً: واجهة المدرب (HOST DASHBOARD)                        -->
+        <!-- ========================================================= -->
+        <section id="host-dashboard" class="space-y-6">
+
+            <!-- شريط التنبيه الذكي للربط السحابي (لضمان عمل الباركود على جوالات الشباب عبر 4G/5G) -->
+            <div id="cloud-setup-banner" class="bg-gradient-to-l from-slate-800 via-slate-800 to-red-950/60 border border-yellow-400/50 rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 no-print shadow-xl">
+                <div class="flex items-start gap-3.5">
+                    <div class="w-11 h-11 rounded-xl bg-yellow-400/20 border border-yellow-400 text-yellow-400 flex items-center justify-center text-xl shrink-0 mt-0.5">
+                        <i class="fa-solid fa-cloud-arrow-up"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-extrabold text-white flex items-center gap-2">
+                            <span>تفعيل المزامنة السحابية الفورية (مهم جداً لجوالات الشباب)</span>
+                            <span class="text-xs bg-yellow-400 text-slate-950 px-2 py-0.5 rounded-md font-black">مجاني 100%</span>
+                        </h3>
+                        <p class="text-xs sm:text-sm text-slate-300 mt-1 leading-relaxed">
+                            لكي تظهر أسماء المكافحين عندك مباشرة عندما يمسحون الباركود من جوالاتهم على شبكة الجوال (4G/5G)، اربط التطبيق برابط قاعدة بيانات مجانية (Firebase) مرة واحدة فقط، وسيتم تضمينه تلقائياً داخل الباركود!
+                        </p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2.5 w-full lg:w-auto shrink-0">
+                    <button onclick="openCloudModal()" class="w-full lg:w-auto px-5 py-2.5 bg-yellow-400 hover:bg-yellow-300 text-slate-950 rounded-xl text-sm font-black transition shadow-lg flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-link"></i>
+                        <span>إعداد الربط السحابي الآن</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- الشبكة الرئيسية: الباركود والدورة يميناً + جدول الحضور يساراً -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+                <!-- العمود الأيمن (5 أعمدة): الباركود + إدارة الدورات -->
+                <div class="lg:col-span-5 space-y-6 no-print">
+
+                    <!-- 1. بطاقة الباركود ورابط الحضور -->
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl relative overflow-hidden">
+                        <div class="absolute top-0 right-0 left-0 h-1.5 bg-gradient-to-r from-red-600 via-yellow-400 to-red-600"></div>
+
+                        <div class="flex items-center justify-between mb-3">
+                            <div>
+                                <h2 class="text-lg font-black text-white flex items-center gap-2">
+                                    <i class="fa-solid fa-qrcode text-yellow-400"></i>
+                                    <span>باركود تسجيل الحضور</span>
+                                </h2>
+                                <p class="text-xs text-slate-400 mt-0.5">يمسحه المكافح بكاميرا الجوال لتسجيل حضوره فوراً</p>
+                            </div>
+                            <button onclick="openFullscreenQR()" title="تكبير الباركود للبروجكتر" class="p-2.5 bg-slate-800 hover:bg-yellow-400 hover:text-slate-950 text-yellow-400 rounded-xl transition border border-slate-700">
+                                <i class="fa-solid fa-expand text-lg"></i>
+                            </button>
+                        </div>
+
+                        <!-- تنبيه في حال فتح الملف من جهاز محلي file:// -->
+                        <div id="local-file-alert" class="hidden mb-3 p-3 rounded-xl bg-red-950/80 border border-red-500/60 text-xs text-red-100 leading-relaxed">
+                            <p class="font-extrabold text-yellow-300 mb-1">
+                                <i class="fa-solid fa-triangle-exclamation ml-1"></i>
+                                تنبيه: أنت تفتح الملف من جهازك المحلي!
+                            </p>
+                            <p>بعد رفع هذا الملف على موقع <strong>tiiny.host</strong> وفتحه من الرابط الجديد، سيتحدث الباركود تلقائياً ليعمل على جوالات جميع الشباب.</p>
+                        </div>
+
+                        <!-- عرض الباركود + رمز الجلسة السريع -->
+                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center my-3">
+                            <div class="sm:col-span-7 bg-white p-3.5 rounded-2xl border-4 border-yellow-400 shadow-lg flex flex-col items-center justify-center mx-auto w-full max-w-[230px]">
+                                <div id="qrcode-box" class="w-full flex items-center justify-center min-h-[185px]"></div>
+                                <div class="mt-2 pt-1.5 border-t border-slate-200 text-center w-full">
+                                    <p class="text-[11px] font-black text-slate-900">امسح الرمز لتسجيل الحضور</p>
+                                    <p class="text-[10px] font-bold text-red-600">مطار شرورة — RFFS</p>
+                                </div>
+                            </div>
+
+                            <div class="sm:col-span-5 bg-slate-950 border border-slate-800 rounded-2xl p-4 text-center flex flex-col justify-center items-center h-full">
+                                <span class="text-xs font-bold text-slate-400">رمز الجلسة</span>
+                                <div id="display-session-code" dir="ltr" class="my-2 bg-slate-900 border-2 border-dashed border-yellow-400 text-yellow-400 font-mono text-xl font-black px-3 py-2 rounded-xl w-full select-all">
+                                    SHW-101
+                                </div>
+                                <button onclick="copyTextToClipboard(getActiveSession()?.id || '', 'تم نسخ رمز الجلسة')" class="text-xs text-slate-300 hover:text-yellow-400 font-bold flex items-center gap-1 transition">
+                                    <i class="fa-regular fa-copy"></i>
+                                    <span>نسخ الرمز</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- حقل رابط الصفحة الفعلي (قابل للتعديل إذا لزم الأمر) -->
+                        <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3 mt-3 space-y-2">
+                            <div class="flex items-center justify-between">
+                                <label class="text-xs font-bold text-slate-300">
+                                    <i class="fa-solid fa-globe text-yellow-400 ml-1"></i>
+                                    رابط الصفحة الأساسي:
+                                </label>
+                                <button type="button" onclick="resetBaseUrl()" class="text-[11px] text-slate-400 hover:text-white underline">
+                                    تلقائي
+                                </button>
+                            </div>
+                            <div class="flex gap-2">
+                                <input type="url" id="custom-base-url-input" dir="ltr" placeholder="https://your-link.tiiny.site" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 font-mono focus:outline-none focus:border-yellow-400">
+                                <button type="button" onclick="saveCustomBaseUrl()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-yellow-400 border border-slate-600 rounded-lg text-xs font-extrabold transition shrink-0">
+                                    تحديث
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- أزرار مشاركة الرابط وتكبير الباركود -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-4">
+                            <button onclick="copyAttendeeFullLink()" class="py-2.5 px-3 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition border border-slate-700">
+                                <i class="fa-solid fa-share-nodes text-yellow-400"></i>
+                                <span>نسخ الرابط للواتساب</span>
+                            </button>
+                            <button onclick="openFullscreenQR()" class="py-2.5 px-3 bg-yellow-400 hover:bg-yellow-300 text-slate-950 rounded-xl text-xs sm:text-sm font-black flex items-center justify-center gap-2 transition shadow-lg shadow-yellow-500/10">
+                                <i class="fa-solid fa-tv"></i>
+                                <span>عرض على البروجكتر</span>
+                            </button>
+                        </div>
+
+                        <!-- التحكم بفتح/إغلاق التسجيل -->
+                        <div class="mt-4 pt-3.5 border-t border-slate-800 flex items-center justify-between">
+                            <span class="text-xs font-bold text-slate-300">حالة استقبال الحضور:</span>
+                            <button id="toggle-session-status-btn" onclick="toggleActiveSessionStatus()" class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 bg-emerald-500/20 text-emerald-400 border border-emerald-500/40">
+                                <i class="fa-solid fa-lock-open"></i>
+                                <span>مفتوح للتسجيل</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 2. بطاقة إنشاء واختيار الدورة التدريبية -->
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-4">
+                        <div class="flex items-center justify-between">
+                            <h2 class="text-base font-black text-white flex items-center gap-2">
+                                <i class="fa-solid fa-folder-plus text-red-500"></i>
+                                <span>إدارة الدورات التدريبية</span>
+                            </h2>
+                            <button onclick="openPinSettingsModal()" class="text-xs text-slate-400 hover:text-yellow-400 flex items-center gap-1 font-bold">
+                                <i class="fa-solid fa-key"></i>
+                                <span>رمز قفل المدرب</span>
+                            </button>
+                        </div>
+
+                        <!-- اختيار الدورة الحالية -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-400 mb-1">الدورة النشطة حالياً:</label>
+                            <select id="sessions-dropdown" onchange="selectSession(this.value)" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-bold text-white focus:outline-none focus:border-yellow-400"></select>
+                        </div>
+
+                        <!-- نموذج إنشاء دورة جديدة -->
+                        <form onsubmit="handleCreateSession(event)" class="pt-3 border-t border-slate-800 space-y-3">
+                            <p class="text-xs font-extrabold text-yellow-400">+ إنشاء دورة تدريبية جديدة:</p>
+                            <div>
+                                <input type="text" id="new-course-title" required placeholder="اسم الدورة (مثال: مكافحة حرائق الطائرات ARFF)" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-yellow-400">
+                            </div>
+                            <div class="grid grid-cols-2 gap-2.5">
+                                <div>
+                                    <input type="date" id="new-course-date" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-yellow-400">
+                                </div>
+                                <div>
+                                    <input type="text" id="new-course-shift" placeholder="الفرقة / الوقت (اختياري)" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-yellow-400">
+                                </div>
+                            </div>
+                            <button type="submit" class="w-full py-2.5 bg-red-600 hover:bg-red-500 text-white rounded-xl text-sm font-black transition shadow-lg shadow-red-600/20 flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-plus-circle"></i>
+                                <span>اعتماد الدورة وتوليد باركود جديد</span>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- العمود الأيسر (7 أعمدة): كشف الحضور المباشر -->
+                <div class="lg:col-span-7 space-y-5">
+
+                    <!-- بطاقة ملخص الدورة والإحصائيات -->
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+                            <div>
+                                <span class="text-xs font-bold text-yellow-400">بيانات الدورة التدريبية الحالية</span>
+                                <h2 id="host-course-title" class="text-lg sm:text-xl font-black text-white mt-0.5">-</h2>
+                                <div class="flex flex-wrap items-center gap-3 text-xs text-slate-400 mt-1.5">
+                                    <span id="host-course-date"><i class="fa-regular fa-calendar text-red-400 ml-1"></i> -</span>
+                                    <span id="host-course-shift"><i class="fa-regular fa-clock text-yellow-400 ml-1"></i> -</span>
+                                    <span><i class="fa-solid fa-user-tie text-emerald-400 ml-1"></i> المدرب: سيف محمد الكاملي</span>
+                                </div>
+                            </div>
+
+                            <!-- عداد الحضور الكبير -->
+                            <div class="bg-slate-950 border border-emerald-500/40 rounded-2xl px-5 py-3 text-center shrink-0">
+                                <span class="block text-xs font-bold text-slate-400">إجمالي الحضور</span>
+                                <span id="attendees-counter" class="text-3xl font-black text-emerald-400">0</span>
+                                <span class="text-xs text-slate-400 mr-1">مكافح</span>
+                            </div>
+                        </div>
+
+                        <!-- شريط الأدوات: بحث + إضافة يدوية + تصدير Excel + طباعة -->
+                        <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-4 no-print">
+                            <div class="relative flex-1">
+                                <i class="fa-solid fa-magnifying-glass absolute right-3.5 top-3 text-slate-500 text-sm"></i>
+                                <input type="text" id="search-attendees-input" oninput="renderAttendeesTable()" placeholder="بحث بالاسم أو الرقم الوظيفي..." class="w-full bg-slate-950 border border-slate-700 rounded-xl pr-9 pl-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-yellow-400">
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button onclick="openManualAddModal()" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 rounded-xl text-xs font-bold flex items-center gap-1.5 transition">
+                                    <i class="fa-solid fa-user-plus text-yellow-400"></i>
+                                    <span>إضافة يدوية</span>
+                                </button>
+                                <button onclick="exportToExcelCSV()" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-extrabold flex items-center gap-1.5 transition shadow">
+                                    <i class="fa-solid fa-file-excel"></i>
+                                    <span>تصدير Excel</span>
+                                </button>
+                                <button onclick="printOfficialSheet()" class="px-3 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-extrabold flex items-center gap-1.5 transition shadow">
+                                    <i class="fa-solid fa-print"></i>
+                                    <span>طباعة الكشف</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- جدول الحضور المباشر -->
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl shadow-xl overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-right border-collapse print-table">
+                                <thead>
+                                    <tr class="bg-slate-950 border-b border-slate-800 text-xs font-extrabold text-slate-300">
+                                        <th class="py-3.5 px-4 w-12">#</th>
+                                        <th class="py-3.5 px-4">اسم المكافح</th>
+                                        <th class="py-3.5 px-4">المسمى الوظيفي</th>
+                                        <th class="py-3.5 px-4">الرقم الوظيفي</th>
+                                        <th class="py-3.5 px-4">الفرقة</th>
+                                        <th class="py-3.5 px-4">وقت الحضور</th>
+                                        <th class="py-3.5 px-4 text-center no-print">إجراء</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="attendees-table-body" class="divide-y divide-slate-800/80 text-sm">
+                                    <!-- يتم تعبئة الصفوف برمجياً -->
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- رسالة عند عدم وجود حضور بعد -->
+                        <div id="empty-attendees-state" class="py-12 px-4 text-center no-print">
+                            <div class="w-16 h-16 rounded-2xl bg-slate-800 text-slate-500 flex items-center justify-center text-2xl mx-auto mb-3">
+                                <i class="fa-solid fa-users-slash"></i>
+                            </div>
+                            <h3 class="text-base font-extrabold text-slate-300">لا يوجد حضور مسجل في هذه الدورة حتى الآن</h3>
+                            <p class="text-xs text-slate-500 mt-1">اعرض الباركود للمكافحين ليقوموا بمسحه وتسجيل بياناتهم</p>
+                        </div>
+                    </div>
+
+                    <!-- تذييل التوقيع للطباعة الرسمية فقط -->
+                    <div class="hidden print-only mt-10 pt-6 border-t border-slate-400">
+                        <div class="flex justify-between items-center text-sm font-bold px-4">
+                            <div>
+                                <p>مدرب الدورة: سيف محمد الكاملي</p>
+                                <p class="mt-6">التوقيع: ........................................</p>
+                            </div>
+                            <div>
+                                <p>اعتماد رئيس قسم الإطفاء والإنقاذ بمطار شرورة:</p>
+                                <p class="mt-6">التوقيع والختم: ........................................</p>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- ثانياً: واجهة تسجيل حضور المكافح (ATTENDEE VIEW)            -->
+        <!-- ========================================================= -->
+        <section id="attendee-view" class="hidden max-w-lg mx-auto my-2 sm:my-6">
+            <div class="bg-slate-900 border border-slate-800 rounded-3xl shadow-2xl overflow-hidden">
+                <div class="h-2.5 w-full hazard-stripe"></div>
+
+                <div class="p-5 sm:p-8">
+                    <!-- رأس بطاقة المتدرب -->
+                    <div class="text-center mb-6">
+                        <div class="w-16 h-16 rounded-2xl bg-red-600/20 border border-red-500/40 flex items-center justify-center text-3xl mx-auto mb-3 shadow-lg">
+                            <i class="fa-solid fa-helmet-safety text-yellow-400"></i>
+                        </div>
+                        <span class="inline-block bg-yellow-400/15 text-yellow-300 border border-yellow-400/30 text-xs font-extrabold px-3 py-1 rounded-full mb-2">
+                            مطار شرورة (SHW) — قسم الإطفاء والإنقاذ
+                        </span>
+                        <h2 id="attendee-course-title" class="text-xl sm:text-2xl font-black text-white leading-snug">
+                            الدورة التدريبية
+                        </h2>
+                        <div class="flex flex-wrap items-center justify-center gap-2 text-xs text-slate-300 mt-2.5">
+                            <span id="attendee-course-date" class="bg-slate-950 px-3 py-1 rounded-lg border border-slate-800">
+                                <i class="fa-regular fa-calendar text-yellow-400 ml-1"></i> -
+                            </span>
+                            <span id="attendee-course-code" dir="ltr" class="bg-slate-950 px-3 py-1 rounded-lg border border-yellow-400/40 text-yellow-400 font-mono font-bold">
+                                #SHW
+                            </span>
+                        </div>
+                        <p class="text-xs text-slate-400 mt-2.5">
+                            المدرب المشرف: <strong class="text-white">سيف محمد الكاملي</strong>
+                        </p>
+                    </div>
+
+                    <!-- تنبيه في حال إغلاق التسجيل من قبل المدرب -->
+                    <div id="attendee-closed-alert" class="hidden bg-red-950/80 border border-red-500/50 rounded-2xl p-5 text-center my-4">
+                        <i class="fa-solid fa-lock text-3xl text-red-400 mb-2"></i>
+                        <h3 class="text-lg font-extrabold text-white">عذراً، تم إغلاق التسجيل لهذه الدورة</h3>
+                        <p class="text-xs text-red-200 mt-1">يرجى مراجعة المدرب سيف محمد الكاملي في قاعة التدريب.</p>
+                    </div>
+
+                    <!-- نموذج تسجيل الحضور -->
+                    <form id="attendee-form" onsubmit="handleAttendeeSubmit(event)" class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-bold text-slate-200 mb-1.5">
+                                <i class="fa-solid fa-user text-red-400 ml-1"></i>
+                                الاسم الكامل <span class="text-red-500">*</span>
+                            </label>
+                            <input type="text" id="att-fullname" required placeholder="أدخل اسمك الثلاثي أو الرباعي" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3.5 text-base text-white placeholder-slate-500 focus:outline-none focus:border-yellow-400 transition">
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-bold text-slate-200 mb-1.5">
+                                <i class="fa-solid fa-briefcase text-yellow-400 ml-1"></i>
+                                المسمى الوظيفي <span class="text-red-500">*</span>
+                            </label>
+                            <select id="att-jobtitle" onchange="toggleOtherJobInput(this.value)" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3.5 text-base text-white focus:outline-none focus:border-yellow-400 transition">
+                                <option value="" disabled selected>-- اختر المسمى الوظيفي --</option>
+                                <option value="مكافح حرائق">مكافح حرائق</option>
+                                <option value="قائد فرقة">قائد فرقة</option>
+                                <option value="سائق آلية إطفاء">سائق آلية إطفاء</option>
+                                <option value="ضابط سلامة">ضابط سلامة</option>
+                                <option value="مشرف نوبة">مشرف نوبة</option>
+                                <option value="أخرى">أخرى (إدخال يدوي)...</option>
+                            </select>
+                            <input type="text" id="att-jobtitle-other" placeholder="اكتب المسمى الوظيفي هنا..." class="hidden mt-2 w-full bg-slate-950 border border-yellow-400/60 rounded-xl px-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none">
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                            <div>
+                                <label class="block text-sm font-bold text-slate-200 mb-1.5">
+                                    <i class="fa-solid fa-id-badge text-emerald-400 ml-1"></i>
+                                    الرقم الوظيفي <span class="text-red-500">*</span>
+                                </label>
+                                <input type="text" id="att-empid" required placeholder="مثال: 10452" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-base text-white font-mono placeholder-slate-500 focus:outline-none focus:border-yellow-400 transition">
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-bold text-slate-200 mb-1.5">
+                                    <i class="fa-solid fa-users text-blue-400 ml-1"></i>
+                                    الفرقة / الوردية
+                                </label>
+                                <select id="att-shift" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-base text-white focus:outline-none focus:border-yellow-400 transition">
+                                    <option value="الفرقة الأولى">الفرقة الأولى</option>
+                                    <option value="الفرقة الثانية">الفرقة الثانية</option>
+                                    <option value="الفرقة الثالثة">الفرقة الثالثة</option>
+                                    <option value="الفرقة الرابعة">الفرقة الرابعة</option>
+                                    <option value="إداري / صباحي">إداري / صباحي</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <button type="submit" id="att-submit-btn" class="w-full py-4 px-6 mt-3 bg-gradient-to-r from-red-600 to-orange-600 hover:from-red-500 hover:to-orange-500 text-white rounded-2xl text-lg font-black shadow-xl shadow-red-600/30 transition transform active:scale-[0.98] flex items-center justify-center gap-2.5">
+                            <i class="fa-solid fa-circle-check text-yellow-300 text-xl"></i>
+                            <span>تسجيل الحضور الآن</span>
+                        </button>
+                    </form>
+
+                    <!-- بطاقة تأكيد الحضور الخضراء بعد التسجيل -->
+                    <div id="attendee-success-box" class="hidden text-center py-4 space-y-4">
+                        <div class="w-20 h-20 rounded-full bg-emerald-500/20 border-2 border-emerald-400 text-emerald-400 flex items-center justify-center text-4xl mx-auto shadow-lg shadow-emerald-500/20">
+                            <i class="fa-solid fa-check"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-xl sm:text-2xl font-black text-emerald-400 leading-snug">
+                                تم تسجيل حضورك بنجاح في مطار شرورة
+                            </h3>
+                            <p class="text-xs sm:text-sm text-slate-300 mt-1">
+                                وصلت بياناتك إلى كشف المدرب <strong class="text-white">سيف محمد الكاملي</strong>
+                            </p>
+                        </div>
+
+                        <div class="bg-slate-950 border border-emerald-500/40 rounded-2xl p-4 text-right space-y-2.5 text-sm">
+                            <div class="flex justify-between border-b border-slate-800 pb-2">
+                                <span class="text-slate-400">الاسم:</span>
+                                <span id="conf-name" class="font-bold text-white"></span>
+                            </div>
+                            <div class="flex justify-between border-b border-slate-800 pb-2">
+                                <span class="text-slate-400">المسمى الوظيفي:</span>
+                                <span id="conf-role" class="font-bold text-yellow-400"></span>
+                            </div>
+                            <div class="flex justify-between border-b border-slate-800 pb-2">
+                                <span class="text-slate-400">الرقم الوظيفي:</span>
+                                <span id="conf-empid" class="font-mono font-bold text-white"></span>
+                            </div>
+                            <div class="flex justify-between border-b border-slate-800 pb-2">
+                                <span class="text-slate-400">الفرقة:</span>
+                                <span id="conf-shift" class="font-bold text-slate-200"></span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-slate-400">وقت التسجيل:</span>
+                                <span id="conf-time" class="font-mono font-bold text-emerald-400"></span>
+                            </div>
+                        </div>
+
+                        <button onclick="resetAttendeeForm()" class="text-xs text-slate-400 hover:text-yellow-400 underline pt-2 inline-block">
+                            تسجيل حضور مكافح آخر من نفس الجوال
+                        </button>
+                    </div>
+
+                    <!-- شريط سفلي صغير لدخول المدرب برمز PIN -->
+                    <div class="mt-6 pt-4 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
+                        <span>قسم الإطفاء والإنقاذ - RFFS</span>
+                        <button type="button" onclick="requestSwitchMode('host')" class="hover:text-white transition flex items-center gap-1.5 font-bold text-slate-300">
+                            <i class="fa-solid fa-lock text-red-400"></i>
+                            <span>دخول المدرب</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- تذييل الصفحة -->
+    <footer class="bg-slate-900 border-t border-slate-800 py-4 text-center text-xs text-slate-400 no-print mt-auto">
+        <p>مطار شرورة (SHW) — قسم الإطفاء والإنقاذ بالمطارات (RFFS) | بإشراف المدرب: <span class="text-yellow-400 font-bold">سيف محمد الكاملي</span></p>
+    </footer>
+
+    <!-- ========================================================= -->
+    <!-- النوافذ المنبثقة (MODALS)                                  -->
+    <!-- ========================================================= -->
+
+    <!-- 1. نافذة عرض الباركود بملء الشاشة للبروجكتر -->
+    <div id="fullscreen-qr-modal" class="hidden fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-md flex flex-col items-center justify-center p-4 no-print">
+        <button onclick="closeFullscreenQR()" class="absolute top-5 left-5 bg-red-600 hover:bg-red-500 text-white px-4 py-2.5 rounded-xl font-bold text-sm flex items-center gap-2 shadow-lg">
+            <i class="fa-solid fa-xmark text-lg"></i>
+            <span>إغلاق العرض</span>
+        </button>
+
+        <div class="text-center max-w-xl w-full space-y-4">
+            <div class="inline-flex items-center gap-2 bg-red-600/20 border border-red-500/40 text-red-400 px-4 py-1.5 rounded-full text-sm font-extrabold">
+                <i class="fa-solid fa-fire-extinguisher text-yellow-400"></i>
+                <span>مطار شرورة (SHW) — قسم الإطفاء والإنقاذ (RFFS)</span>
+            </div>
+
+            <h2 id="fs-course-title" class="text-2xl sm:text-4xl font-black text-white leading-tight"></h2>
+            <p class="text-base sm:text-lg text-yellow-400 font-bold">
+                المدرب: سيف محمد الكاملي | امسح الباركود لتسجيل الحضور
+            </p>
+
+            <div class="bg-white p-6 sm:p-8 rounded-3xl shadow-2xl border-8 border-yellow-400 inline-block mx-auto">
+                <div id="fs-qrcode-box" class="flex items-center justify-center"></div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-center gap-4 text-slate-300 text-base font-bold pt-2">
+                <span class="bg-slate-900 px-4 py-2 rounded-xl border border-yellow-400/50 text-yellow-400 font-mono">
+                    رمز الجلسة: <strong id="fs-session-code" dir="ltr">SHW-101</strong>
+                </span>
+                <span class="bg-slate-900 px-4 py-2 rounded-xl border border-slate-700">
+                    الحضور المسجلين: <strong id="fs-attendees-count" class="text-emerald-400 text-xl font-black mr-1">0</strong>
+                </span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. نافذة إعداد الربط السحابي المجاني (Firebase Realtime Database) -->
+    <div id="cloud-sync-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <h3 class="text-lg font-black text-white flex items-center gap-2">
+                    <i class="fa-solid fa-cloud text-yellow-400"></i>
+                    <span>إعداد المزامنة السحابية الفورية (مجاني 100%)</span>
+                </h3>
+                <button onclick="closeCloudModal()" class="text-slate-400 hover:text-white text-xl">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 text-xs text-slate-300 space-y-2 leading-relaxed">
+                <p class="font-extrabold text-yellow-400 text-sm">كيف تحصل على رابط قاعدة بيانات مجانية من جوجل في 30 ثانية؟</p>
+                <ol class="list-decimal list-inside space-y-1.5 pr-1">
+                    <li>افتح موقع <a href="https://console.firebase.google.com" target="_blank" class="text-blue-400 underline font-bold">console.firebase.google.com</a> وسجل بحساب Gmail.</li>
+                    <li>اضغط <strong>Create a project</strong> (أنشئ مشروعاً بأي اسم مثل <code>sharurah-rffs</code>).</li>
+                    <li>من القائمة الجانبية اختر <strong>Build</strong> ثم <strong>Realtime Database</strong> واضغط <strong>Create Database</strong>.</li>
+                    <li>اختر <strong>Start in test mode</strong> (وضع الاختبار) واضغط <strong>Enable</strong>.</li>
+                    <li>انسخ الرابط الظاهر في الأعلى (يشبه: <code dir="ltr" class="text-emerald-400">https://sharurah-rffs-default-rtdb.firebaseio.com</code>) وألصقه هنا!</li>
+                </ol>
+            </div>
+
+            <div class="space-y-2">
+                <label class="block text-xs font-bold text-slate-200">رابط Firebase Realtime Database URL:</label>
+                <input type="url" id="firebase-url-input" dir="ltr" placeholder="https://your-project-default-rtdb.firebaseio.com" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-3 text-sm text-white font-mono focus:outline-none focus:border-yellow-400">
+                <p class="text-[11px] text-slate-400">ملاحظة: سيتم تضمين هذا الرابط تلقائياً داخل الباركود ليتصل جوال كل مكافح بالسحابة مباشرة.</p>
+            </div>
+
+            <div class="flex items-center justify-end gap-2.5 pt-2">
+                <button type="button" onclick="disconnectCloud()" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-red-400 rounded-xl text-xs font-bold transition">
+                    إلغاء الربط السحابي
+                </button>
+                <button type="button" onclick="saveCloudConfig()" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-sm font-black transition shadow-lg">
+                    حفظ وتفعيل المزامنة
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. نافذة الإضافة اليدوية لمكافح -->
+    <div id="manual-add-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <h3 class="text-lg font-black text-white">إضافة مكافح يدوياً للكشف</h3>
+                <button onclick="closeManualAddModal()" class="text-slate-400 hover:text-white text-xl">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form onsubmit="handleManualAddSubmit(event)" class="space-y-3.5">
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 mb-1">الاسم الكامل *</label>
+                    <input type="text" id="man-name" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 mb-1">المسمى الوظيفي *</label>
+                    <select id="man-role" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white">
+                        <option value="مكافح حرائق">مكافح حرائق</option>
+                        <option value="قائد فرقة">قائد فرقة</option>
+                        <option value="سائق آلية إطفاء">سائق آلية إطفاء</option>
+                        <option value="ضابط سلامة">ضابط سلامة</option>
+                        <option value="مشرف نوبة">مشرف نوبة</option>
+                    </select>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-300 mb-1">الرقم الوظيفي *</label>
+                        <input type="text" id="man-empid" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-300 mb-1">الفرقة</label>
+                        <select id="man-shift" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white">
+                            <option value="الفرقة الأولى">الفرقة الأولى</option>
+                            <option value="الفرقة الثانية">الفرقة الثانية</option>
+                            <option value="الفرقة الثالثة">الفرقة الثالثة</option>
+                            <option value="الفرقة الرابعة">الفرقة الرابعة</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeManualAddModal()" class="px-4 py-2 bg-slate-800 text-slate-300 rounded-xl text-xs font-bold">إلغاء</button>
+                    <button type="submit" class="px-5 py-2 bg-red-600 hover:bg-red-500 text-white rounded-xl text-xs font-black">إضافة للكشف</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 4. نافذة التحقق من رمز PIN لدخول المدرب أو تغيير الرمز -->
+    <div id="pin-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4 text-center">
+            <div class="w-12 h-12 rounded-2xl bg-red-600/20 border border-red-500/40 text-red-400 flex items-center justify-center text-xl mx-auto">
+                <i class="fa-solid fa-shield-halved"></i>
+            </div>
+            <h3 id="pin-modal-title" class="text-lg font-black text-white">دخول لوحة المدرب</h3>
+            <p id="pin-modal-desc" class="text-xs text-slate-400">أدخل رمز PIN الخاص بالمدرب (الافتراضي: 1234)</p>
+            <input type="password" id="pin-input-field" maxlength="8" inputmode="numeric" placeholder="****" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-center text-xl tracking-widest font-mono text-white focus:outline-none focus:border-yellow-400">
+            <div class="flex gap-2 pt-1">
+                <button type="button" onclick="closePinModal()" class="flex-1 py-2.5 bg-slate-800 text-slate-300 rounded-xl text-xs font-bold">إلغاء</button>
+                <button type="button" onclick="confirmPinAction()" class="flex-1 py-2.5 bg-red-600 hover:bg-red-500 text-white rounded-xl text-xs font-black">تأكيد</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- منطق التطبيق (JAVASCRIPT)                                 -->
+    <!-- ========================================================= -->
+    <script>
+        // =========================================================
+        // 1. الحالة العامة والمتغيرات الأساسية
+        // =========================================================
+        const STORAGE_KEYS = {
+            SESSIONS: 'rffs_shw_sessions_v1',
+            ATTENDEES: 'rffs_shw_attendees_v1',
+            ACTIVE_SESSION: 'rffs_shw_active_session_v1',
+            FIREBASE_URL: 'rffs_shw_firebase_url_v1',
+            CUSTOM_BASE_URL: 'rffs_shw_custom_base_url_v1',
+            HOST_PIN: 'rffs_shw_host_pin_v1'
+        };
+
+        let sessions = [];
+        let attendees = [];
+        let activeSessionId = '';
+        let currentMode = 'host';
+        let pinModalMode = 'unlock'; // 'unlock' | 'change'
+        let cloudPollInterval = null;
+        const broadcastChannel = ('BroadcastChannel' in window) ? new BroadcastChannel('rffs_shw_sync') : null;
+
+        // قراءة معاملات الرابط عند الفتح عبر الباركود
+        const urlParams = new URLSearchParams(window.location.search);
+        const paramMode = (urlParams.get('mode') || '').trim().toLowerCase();
+        const paramSession = (urlParams.get('session') || '').trim().toUpperCase();
+        const paramTitle = urlParams.get('title') || '';
+        const paramDate = urlParams.get('date') || '';
+        const paramShift = urlParams.get('shift') || '';
+        const paramDb = urlParams.get('db') || '';
+
+        // حفظ رابط قاعدة البيانات السحابية إذا جاء مدمجاً في رابط الباركود
+        if (paramDb) {
+            const cleanDb = paramDb.replace(/\/+$/, '');
+            localStorage.setItem(STORAGE_KEYS.FIREBASE_URL, cleanDb);
+        }
+
+        // الحصول على رابط قاعدة البيانات السحابية إن وجد
+        function getFirebaseUrl() {
+            return (localStorage.getItem(STORAGE_KEYS.FIREBASE_URL) || '').trim().replace(/\/+$/, '');
+        }
+
+        // الحصول على الرابط الأساسي النظيف للصفحة
+        function getDefaultCleanBaseUrl() {
+            try {
+                const u = new URL(window.location.href);
+                return u.origin + u.pathname;
+            } catch (e) {
+                return window.location.href.split('?')[0].split('#')[0];
+            }
+        }
+
+        function getBaseUrl() {
+            const saved = localStorage.getItem(STORAGE_KEYS.CUSTOM_BASE_URL);
+            return saved ? saved : getDefaultCleanBaseUrl();
+        }
+
+        // =========================================================
+        // 2. نظام الإشعارات العائمة (Toast)
+        // =========================================================
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const styles = {
+                success: 'bg-emerald-600 border-emerald-400 text-white',
+                error: 'bg-red-600 border-red-400 text-white',
+                warning: 'bg-amber-500 border-amber-300 text-slate-950',
+                info: 'bg-slate-800 border-yellow-400 text-white'
+            };
+            const icons = {
+                success: 'fa-circle-check',
+                error: 'fa-circle-exclamation',
+                warning: 'fa-triangle-exclamation',
+                info: 'fa-circle-info'
+            };
+            toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-2xl border shadow-2xl text-sm font-bold transition-all duration-300 transform translate-y-2 opacity-0 ${styles[type] || styles.info}`;
+            toast.innerHTML = `<i class="fa-solid ${icons[type]} text-lg shrink-0"></i><span>${message}</span>`;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        // =========================================================
+        // 3. إدارة البيانات والمزامنة (المحلية + السحابية Firebase REST)
+        // =========================================================
+        function loadLocalData() {
+            try {
+                sessions = JSON.parse(localStorage.getItem(STORAGE_KEYS.SESSIONS) || '[]');
+                attendees = JSON.parse(localStorage.getItem(STORAGE_KEYS.ATTENDEES) || '[]');
+                activeSessionId = localStorage.getItem(STORAGE_KEYS.ACTIVE_SESSION) || '';
+            } catch (e) {
+                sessions = [];
+                attendees = [];
+            }
+
+            if (sessions.length === 0) {
+                const today = new Date().toISOString().split('T')[0];
+                const defaultSession = {
+                    id: 'SHW-' + Math.floor(100 + Math.random() * 900),
+                    title: 'إجراءات الاستجابة السريعة لحوادث الطائرات (ARFF)',
+                    date: today,
+                    shift: 'الفرقة المناوبة',
+                    isOpen: true,
+                    createdAt: Date.now()
+                };
+                sessions.push(defaultSession);
+                activeSessionId = defaultSession.id;
+                saveLocalData();
+            }
+
+            if (paramSession) {
+                activeSessionId = paramSession;
+                // إذا لم تكن الدورة موجودة محلياً في جوال المتدرب، ننشئ سجلها المؤقت من معاملات الرابط
+                if (!sessions.some(s => s.id === paramSession)) {
+                    sessions.unshift({
+                        id: paramSession,
+                        title: paramTitle ? decodeURIComponent(paramTitle) : 'دورة تدريبية - قسم الإطفاء والإنقاذ',
+                        date: paramDate ? decodeURIComponent(paramDate) : new Date().toISOString().split('T')[0],
+                        shift: paramShift ? decodeURIComponent(paramShift) : 'مطار شرورة',
+                        isOpen: true,
+                        createdAt: Date.now()
+                    });
+                }
+            } else if (!activeSessionId || !sessions.some(s => s.id === activeSessionId)) {
+                activeSessionId = sessions[0].id;
+            }
+        }
+
+        function saveLocalData() {
+            localStorage.setItem(STORAGE_KEYS.SESSIONS, JSON.stringify(sessions));
+            localStorage.setItem(STORAGE_KEYS.ATTENDEES, JSON.stringify(attendees));
+            localStorage.setItem(STORAGE_KEYS.ACTIVE_SESSION, activeSessionId);
+            if (broadcastChannel) {
+                broadcastChannel.postMessage({ type: 'SYNC_UPDATE' });
+            }
+        }
+
+        function getActiveSession() {
+            return sessions.find(s => s.id === activeSessionId) || sessions[0];
+        }
+
+        // مزامنة الجلسة والحضور مع Firebase Realtime Database عبر REST API (بدون الحاجة لمكتبات معقدة)
+        async function pushSessionToCloud(sessionObj) {
+            const dbUrl = getFirebaseUrl();
+            if (!dbUrl || !sessionObj) return;
+            try {
+                await fetch(`${dbUrl}/rffs_sessions/${encodeURIComponent(sessionObj.id)}.json`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(sessionObj)
+                });
+            } catch (e) {
+                console.warn('Cloud session sync error:', e);
+            }
+        }
+
+        async function pushAttendeeToCloud(record) {
+            const dbUrl = getFirebaseUrl();
+            if (!dbUrl || !record) return;
+            try {
+                await fetch(`${dbUrl}/rffs_attendees/${encodeURIComponent(record.sessionId)}/${encodeURIComponent(record.id)}.json`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(record)
+                });
+            } catch (e) {
+                console.warn('Cloud attendee push error:', e);
+            }
+        }
+
+        async function deleteAttendeeFromCloud(sessionId, recordId) {
+            const dbUrl = getFirebaseUrl();
+            if (!dbUrl) return;
+            try {
+                await fetch(`${dbUrl}/rffs_attendees/${encodeURIComponent(sessionId)}/${encodeURIComponent(recordId)}.json`, {
+                    method: 'DELETE'
+                });
+            } catch (e) {
+                console.warn('Cloud attendee delete error:', e);
+            }
+        }
+
+        async function fetchCloudUpdates() {
+            const dbUrl = getFirebaseUrl();
+            if (!dbUrl || !activeSessionId) return;
+
+            try {
+                // جلب حالة الجلسة النشطة
+                const sessRes = await fetch(`${dbUrl}/rffs_sessions/${encodeURIComponent(activeSessionId)}.json`);
+                if (sessRes.ok) {
+                    const cloudSess = await sessRes.json();
+                    if (cloudSess && cloudSess.id) {
+                        const idx = sessions.findIndex(s => s.id === cloudSess.id);
+                        if (idx >= 0) {
+                            sessions[idx] = { ...sessions[idx], ...cloudSess };
+                        } else {
+                            sessions.unshift(cloudSess);
+                        }
+                    }
+                }
+
+                // جلب قائمة الحضور للجلسة النشطة
+                const attRes = await fetch(`${dbUrl}/rffs_attendees/${encodeURIComponent(activeSessionId)}.json`);
+                if (attRes.ok) {
+                    const cloudAttMap = await attRes.json();
+                    if (cloudAttMap && typeof cloudAttMap === 'object') {
+                        const cloudList = Object.values(cloudAttMap);
+                        // دمج الحضور السحابي مع المحلي بدون تكرار
+                        const otherSessionsAtt = attendees.filter(a => a.sessionId !== activeSessionId);
+                        cloudList.sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
+                        attendees = [...otherSessionsAtt, ...cloudList];
+                        saveLocalData();
+                    } else if (cloudAttMap === null) {
+                        // إذا تم حذف جميع الحضور من السحابة
+                        attendees = attendees.filter(a => a.sessionId !== activeSessionId);
+                        saveLocalData();
+                    }
+                }
+
+                refreshAllUI(false);
+            } catch (e) {
+                console.warn('Cloud polling error:', e);
+            }
+        }
+
+        function startCloudPolling() {
+            if (cloudPollInterval) clearInterval(cloudPollInterval);
+            updateCloudStatusUI();
+            if (getFirebaseUrl()) {
+                fetchCloudUpdates();
+                cloudPollInterval = setInterval(fetchCloudUpdates, 3000);
+            }
+        }
+
+        function updateCloudStatusUI() {
+            const dbUrl = getFirebaseUrl();
+            const badge = document.getElementById('sync-status-badge');
+            const banner = document.getElementById('cloud-setup-banner');
+
+            if (dbUrl) {
+                badge.className = 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 text-xs font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1.5';
+                badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> متصل بالسحابة الفورية 🟢`;
+                if (banner) banner.classList.add('hidden');
+            } else {
+                badge.className = 'bg-amber-500/20 text-amber-300 border border-amber-500/30 text-xs font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1.5';
+                badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400"></span> الوضع المحلي (اضبط الربط السحابي للجوالات)`;
+                if (banner) banner.classList.remove('hidden');
+            }
+        }
+
+        // =========================================================
+        // 4. توليد الباركود وبناء الرابط الكامل للمتدرب
+        // =========================================================
+        function buildAttendeeLink(session) {
+            const base = getBaseUrl().split('?')[0].split('#')[0];
+            if (!session) return base;
+
+            const dbUrl = getFirebaseUrl();
+            try {
+                const url = new URL(base);
+                url.searchParams.set('session', session.id);
+                url.searchParams.set('mode', 'attendee');
+                url.searchParams.set('title', session.title);
+                url.searchParams.set('date', session.date);
+                if (session.shift) url.searchParams.set('shift', session.shift);
+                if (dbUrl) url.searchParams.set('db', dbUrl);
+                return url.toString();
+            } catch (e) {
+                let query = `?session=${encodeURIComponent(session.id)}&mode=attendee&title=${encodeURIComponent(session.title)}&date=${encodeURIComponent(session.date)}`;
+                if (session.shift) query += `&shift=${encodeURIComponent(session.shift)}`;
+                if (dbUrl) query += `&db=${encodeURIComponent(dbUrl)}`;
+                return base + query;
+            }
+        }
+
+        function generateQRCode(session) {
+            const box = document.getElementById('qrcode-box');
+            const fsBox = document.getElementById('fs-qrcode-box');
+            if (!box || !session) return;
+
+            const link = buildAttendeeLink(session);
+            box.innerHTML = '';
+            new QRCode(box, {
+                text: link,
+                width: 190,
+                height: 190,
+                colorDark: '#000000',
+                colorLight: '#FFFFFF',
+                correctLevel: QRCode.CorrectLevel.M
+            });
+
+            if (fsBox) {
+                fsBox.innerHTML = '';
+                new QRCode(fsBox, {
+                    text: link,
+                    width: 310,
+                    height: 310,
+                    colorDark: '#000000',
+                    colorLight: '#FFFFFF',
+                    correctLevel: QRCode.CorrectLevel.M
+                });
+            }
+        }
+
+        function checkLocalFileWarning() {
+            const alertBox = document.getElementById('local-file-alert');
+            const currentBase = getBaseUrl().toLowerCase();
+            if (currentBase.startsWith('file:') || currentBase.includes('localhost') || currentBase.includes('127.0.0.1')) {
+                alertBox.classList.remove('hidden');
+            } else {
+                alertBox.classList.add('hidden');
+            }
+        }
+
+        function saveCustomBaseUrl() {
+            const val = (document.getElementById('custom-base-url-input').value || '').trim();
+            if (!val) {
+                showToast('يرجى إدخال رابط صحيح', 'warning');
+                return;
+            }
+            const clean = val.split('?')[0].split('#')[0];
+            localStorage.setItem(STORAGE_KEYS.CUSTOM_BASE_URL, clean);
+            document.getElementById('custom-base-url-input').value = clean;
+            checkLocalFileWarning();
+            generateQRCode(getActiveSession());
+            showToast('تم تحديث الرابط والباركود بنجاح', 'success');
+        }
+
+        function resetBaseUrl() {
+            localStorage.removeItem(STORAGE_KEYS.CUSTOM_BASE_URL);
+            const clean = getDefaultCleanBaseUrl();
+            document.getElementById('custom-base-url-input').value = clean;
+            checkLocalFileWarning();
+            generateQRCode(getActiveSession());
+            showToast('تمت استعادة رابط الصفحة الحالي تلقائياً', 'info');
+        }
+
+        // نسخ النصوص والروابط بطريقة متوافقة مع جميع المتصفحات
+        function copyTextToClipboard(text, successMsg) {
+            if (!text) return;
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            textarea.setSelectionRange(0, 99999);
+            try {
+                document.execCommand('copy');
+                showToast(successMsg || 'تم النسخ بنجاح!', 'success');
+            } catch (err) {
+                showToast('تعذر النسخ التلقائي، انسخ يدوياً', 'error');
+            }
+            document.body.removeChild(textarea);
+        }
+
+        function copyAttendeeFullLink() {
+            const sess = getActiveSession();
+            const fullUrl = buildAttendeeLink(sess);
+            copyTextToClipboard(fullUrl, 'تم نسخ رابط الحضور! يمكنك لصقه وإرساله للشباب في الواتساب');
+        }
+
+        // =========================================================
+        // 5. إدارة الدورات التدريبية
+        // =========================================================
+        function handleCreateSession(e) {
+            e.preventDefault();
+            const title = document.getElementById('new-course-title').value.trim();
+            const date = document.getElementById('new-course-date').value;
+            const shift = document.getElementById('new-course-shift').value.trim() || 'عام';
+
+            if (!title || !date) return;
+
+            const newSess = {
+                id: 'SHW-' + Math.floor(100 + Math.random() * 900),
+                title,
+                date,
+                shift,
+                isOpen: true,
+                createdAt: Date.now()
+            };
+
+            sessions.unshift(newSess);
+            activeSessionId = newSess.id;
+            saveLocalData();
+            pushSessionToCloud(newSess);
+
+            document.getElementById('new-course-title').value = '';
+            document.getElementById('new-course-shift').value = '';
+            refreshAllUI(true);
+            showToast(`تم إنشاء الدورة (${newSess.id}) وتحديث الباركود!`, 'success');
+        }
+
+        function selectSession(sessionId) {
+            activeSessionId = sessionId;
+            saveLocalData();
+            fetchCloudUpdates();
+            refreshAllUI(true);
+        }
+
+        function toggleActiveSessionStatus() {
+            const sess = getActiveSession();
+            if (!sess) return;
+            sess.isOpen = !sess.isOpen;
+            saveLocalData();
+            pushSessionToCloud(sess);
+            refreshAllUI(false);
+            showToast(sess.isOpen ? 'تم فتح التسجيل للدورة' : 'تم إغلاق التسجيل للدورة', sess.isOpen ? 'success' : 'warning');
+        }
+
+        // =========================================================
+        // 6. تسجيل حضور المكافحين (نموذج المتدرب + الإضافة اليدوية)
+        // =========================================================
+        function toggleOtherJobInput(val) {
+            const otherInput = document.getElementById('att-jobtitle-other');
+            if (val === 'أخرى') {
+                otherInput.classList.remove('hidden');
+                otherInput.required = true;
+                otherInput.focus();
+            } else {
+                otherInput.classList.add('hidden');
+                otherInput.required = false;
+            }
+        }
+
+        async function handleAttendeeSubmit(e) {
+            e.preventDefault();
+            const sess = getActiveSession();
+            if (!sess) return;
+
+            if (!sess.isOpen) {
+                showToast('عذراً، التسجيل مغلق لهذه الدورة', 'error');
+                return;
+            }
+
+            const fullName = document.getElementById('att-fullname').value.trim();
+            const selectRole = document.getElementById('att-jobtitle').value;
+            const customRole = document.getElementById('att-jobtitle-other').value.trim();
+            const jobTitle = (selectRole === 'أخرى' && customRole) ? customRole : selectRole;
+            const empId = document.getElementById('att-empid').value.trim();
+            const shift = document.getElementById('att-shift').value;
+
+            if (!fullName || !jobTitle || !empId) {
+                showToast('يرجى إكمال جميع الحقول المطلوبة', 'warning');
+                return;
+            }
+
+            // التحقق من عدم تكرار الرقم الوظيفي في نفس الدورة
+            const isDuplicate = attendees.some(
+                a => a.sessionId === sess.id && a.empId.toLowerCase() === empId.toLowerCase()
+            );
+            if (isDuplicate) {
+                showToast('هذا الرقم الوظيفي مسجل مسبقاً في هذه الدورة!', 'warning');
+                return;
+            }
+
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' });
+
+            const record = {
+                id: 'ATT_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+                sessionId: sess.id,
+                fullName,
+                jobTitle,
+                empId,
+                shift,
+                time: timeStr,
+                timestamp: Date.now()
+            };
+
+            const btn = document.getElementById('att-submit-btn');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>جاري تسجيل حضورك...</span>';
+
+            try {
+                attendees.push(record);
+                saveLocalData();
+                await pushSessionToCloud(sess);
+                await pushAttendeeToCloud(record);
+
+                // عرض بطاقة التأكيد الخضراء للمكافح
+                document.getElementById('conf-name').textContent = fullName;
+                document.getElementById('conf-role').textContent = jobTitle;
+                document.getElementById('conf-empid').textContent = empId;
+                document.getElementById('conf-shift').textContent = shift;
+                document.getElementById('conf-time').textContent = timeStr;
+
+                document.getElementById('attendee-form').classList.add('hidden');
+                document.getElementById('attendee-success-box').classList.remove('hidden');
+                showToast('تم تسجيل حضورك بنجاح في مطار شرورة!', 'success');
+                refreshAllUI(false);
+            } catch (err) {
+                showToast('حدث خطأ أثناء التسجيل، حاول مرة أخرى', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fa-solid fa-circle-check text-yellow-300 text-xl"></i><span>تسجيل الحضور الآن</span>';
+            }
+        }
+
+        function resetAttendeeForm() {
+            document.getElementById('attendee-form').reset();
+            document.getElementById('att-jobtitle-other').classList.add('hidden');
+            document.getElementById('attendee-success-box').classList.add('hidden');
+            document.getElementById('attendee-form').classList.remove('hidden');
+        }
+
+        // الإضافة اليدوية من لوحة المدرب
+        function openManualAddModal() {
+            document.getElementById('manual-add-modal').classList.remove('hidden');
+        }
+        function closeManualAddModal() {
+            document.getElementById('manual-add-modal').classList.add('hidden');
+        }
+
+        async function handleManualAddSubmit(e) {
+            e.preventDefault();
+            const sess = getActiveSession();
+            if (!sess) return;
+
+            const fullName = document.getElementById('man-name').value.trim();
+            const jobTitle = document.getElementById('man-role').value;
+            const empId = document.getElementById('man-empid').value.trim();
+            const shift = document.getElementById('man-shift').value;
+
+            if (!fullName || !empId) return;
+
+            const isDuplicate = attendees.some(
+                a => a.sessionId === sess.id && a.empId.toLowerCase() === empId.toLowerCase()
+            );
+            if (isDuplicate) {
+                showToast('الرقم الوظيفي مسجل بالفعل في هذه الدورة', 'warning');
+                return;
+            }
+
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' });
+
+            const record = {
+                id: 'ATT_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+                sessionId: sess.id,
+                fullName,
+                jobTitle,
+                empId,
+                shift,
+                time: timeStr,
+                timestamp: Date.now()
+            };
+
+            attendees.push(record);
+            saveLocalData();
+            await pushAttendeeToCloud(record);
+
+            e.target.reset();
+            closeManualAddModal();
+            refreshAllUI(false);
+            showToast(`تمت إضافة المكافح (${fullName}) للكشف`, 'success');
+        }
+
+        async function deleteAttendee(recordId) {
+            const sess = getActiveSession();
+            attendees = attendees.filter(a => a.id !== recordId);
+            saveLocalData();
+            if (sess) await deleteAttendeeFromCloud(sess.id, recordId);
+            refreshAllUI(false);
+            showToast('تم حذف السجل من الكشف', 'info');
+        }
+
+        // =========================================================
+        // 7. تحديث واجهة المستخدم والجدول والتصدير والطباعة
+        // =========================================================
+        function refreshAllUI(regenerateQR = false) {
+            const sess = getActiveSession();
+            if (!sess) return;
+
+            // تحديث قائمة الدورات المنسدلة
+            const dropdown = document.getElementById('sessions-dropdown');
+            if (dropdown) {
+                dropdown.innerHTML = sessions.map(s => 
+                    `<option value="${s.id}" ${s.id === sess.id ? 'selected' : ''}>${s.title} (${s.date}) [${s.id}]</option>`
+                ).join('');
+            }
+
+            // تحديث بيانات الدورة في لوحة المدرب
+            document.getElementById('host-course-title').textContent = sess.title;
+            document.getElementById('host-course-date').innerHTML = `<i class="fa-regular fa-calendar text-red-400 ml-1"></i> ${sess.date}`;
+            document.getElementById('host-course-shift').innerHTML = `<i class="fa-regular fa-clock text-yellow-400 ml-1"></i> ${sess.shift || 'عام'}`;
+            document.getElementById('display-session-code').textContent = sess.id;
+
+            // تحديث نافذة البروجكتر
+            document.getElementById('fs-course-title').textContent = sess.title;
+            document.getElementById('fs-session-code').textContent = sess.id;
+
+            // تحديث زر فتح/إغلاق التسجيل
+            const statusBtn = document.getElementById('toggle-session-status-btn');
+            if (sess.isOpen) {
+                statusBtn.className = 'px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 hover:bg-emerald-500/30';
+                statusBtn.innerHTML = '<i class="fa-solid fa-lock-open"></i><span>مفتوح للتسجيل</span>';
+            } else {
+                statusBtn.className = 'px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 bg-red-600/20 text-red-400 border border-red-500/40 hover:bg-red-600/30';
+                statusBtn.innerHTML = '<i class="fa-solid fa-lock"></i><span>التسجيل مغلق</span>';
+            }
+
+            // تحديث واجهة المتدرب
+            document.getElementById('attendee-course-title').textContent = sess.title;
+            document.getElementById('attendee-course-date').innerHTML = `<i class="fa-regular fa-calendar text-yellow-400 ml-1"></i> ${sess.date}`;
+            document.getElementById('attendee-course-code').textContent = `#${sess.id}`;
+
+            const closedAlert = document.getElementById('attendee-closed-alert');
+            const attForm = document.getElementById('attendee-form');
+            const attSuccess = document.getElementById('attendee-success-box');
+
+            if (!sess.isOpen) {
+                closedAlert.classList.remove('hidden');
+                attForm.classList.add('hidden');
+                attSuccess.classList.add('hidden');
+            } else {
+                closedAlert.classList.add('hidden');
+                if (attSuccess.classList.contains('hidden')) {
+                    attForm.classList.remove('hidden');
+                }
+            }
+
+            // تحديث ترويسة الطباعة
+            document.getElementById('print-course-name').innerHTML = `<strong>الدورة:</strong> ${sess.title}`;
+            document.getElementById('print-course-date').innerHTML = `<strong>التاريخ:</strong> ${sess.date}`;
+            document.getElementById('print-course-code').innerHTML = `<strong>رمز الجلسة:</strong> ${sess.id}`;
+
+            if (regenerateQR) {
+                generateQRCode(sess);
+            }
+
+            renderAttendeesTable();
+        }
+
+        function renderAttendeesTable() {
+            const sess = getActiveSession();
+            if (!sess) return;
+
+            const searchTerm = (document.getElementById('search-attendees-input')?.value || '').trim().toLowerCase();
+            const sessionAttendees = attendees.filter(a => a.sessionId === sess.id);
+
+            document.getElementById('attendees-counter').textContent = sessionAttendees.length;
+            document.getElementById('fs-attendees-count').textContent = sessionAttendees.length;
+
+            const filtered = sessionAttendees.filter(a =>
+                a.fullName.toLowerCase().includes(searchTerm) ||
+                a.empId.toLowerCase().includes(searchTerm) ||
+                a.jobTitle.toLowerCase().includes(searchTerm)
+            );
+
+            const tbody = document.getElementById('attendees-table-body');
+            const emptyState = document.getElementById('empty-attendees-state');
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            tbody.innerHTML = filtered.map((item, idx) => `
+                <tr class="hover:bg-slate-800/50 transition">
+                    <td class="py-3 px-4 font-mono text-slate-400 font-bold">${idx + 1}</td>
+                    <td class="py-3 px-4 font-extrabold text-white">${escapeHTML(item.fullName)}</td>
+                    <td class="py-3 px-4">
+                        <span class="bg-yellow-400/15 text-yellow-300 border border-yellow-400/30 text-xs font-bold px-2.5 py-1 rounded-lg">
+                            ${escapeHTML(item.jobTitle)}
+                        </span>
+                    </td>
+                    <td class="py-3 px-4 font-mono font-bold text-slate-200">${escapeHTML(item.empId)}</td>
+                    <td class="py-3 px-4 text-xs text-slate-300">${escapeHTML(item.shift || '-')}</td>
+                    <td class="py-3 px-4 font-mono text-xs text-emerald-400 font-bold">${escapeHTML(item.time)}</td>
+                    <td class="py-3 px-4 text-center no-print">
+                        <button onclick="deleteAttendee('${item.id}')" title="حذف السجل" class="text-slate-500 hover:text-red-500 p-1.5 rounded-lg transition">
+                            <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function escapeHTML(str) {
+            return String(str || '').replace(/[&<>"']/g, m => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[m]));
+        }
+
+        // تصدير كشف الحضور إلى Excel (CSV UTF-8 BOM)
+        function exportToExcelCSV() {
+            const sess = getActiveSession();
+            if (!sess) return;
+
+            const list = attendees.filter(a => a.sessionId === sess.id);
+            if (list.length === 0) {
+                showToast('لا يوجد حضور لتصديره حالياً', 'warning');
+                return;
+            }
+
+            let csv = '\uFEFF'; // UTF-8 BOM لدعم اللغة العربية في Excel
+            csv += `مطار شرورة (SHW) - قسم الإطفاء والإنقاذ بالمطارات (RFFS)\n`;
+            csv += `الدورة التدريبية:,${sess.title}\n`;
+            csv += `المدرب المشرف:,سيف محمد الكاملي,التاريخ:,${sess.date}\n\n`;
+            csv += `م,الاسم الكامل,المسمى الوظيفي,الرقم الوظيفي,الفرقة / الوردية,وقت الحضور\n`;
+
+            list.forEach((row, index) => {
+                csv += `${index + 1},"${row.fullName}","${row.jobTitle}","${row.empId}","${row.shift || '-'}","${row.time}"\n`;
+            });
+
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `كشف_حضور_اطفاء_شرورة_${sess.id}_${sess.date}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('تم تحميل ملف Excel بنجاح!', 'success');
+        }
+
+        function printOfficialSheet() {
+            window.print();
+        }
+
+        // =========================================================
+        // 8. النوافذ المنبثقة (البروجكتر، الربط السحابي، قفل PIN)
+        // =========================================================
+        function openFullscreenQR() {
+            generateQRCode(getActiveSession());
+            document.getElementById('fullscreen-qr-modal').classList.remove('hidden');
+        }
+        function closeFullscreenQR() {
+            document.getElementById('fullscreen-qr-modal').classList.add('hidden');
+        }
+
+        function openCloudModal() {
+            document.getElementById('firebase-url-input').value = getFirebaseUrl();
+            document.getElementById('cloud-sync-modal').classList.remove('hidden');
+        }
+        function closeCloudModal() {
+            document.getElementById('cloud-sync-modal').classList.add('hidden');
+        }
+
+        async function saveCloudConfig() {
+            const url = (document.getElementById('firebase-url-input').value || '').trim().replace(/\/+$/, '');
+            if (!url || !url.startsWith('https://')) {
+                showToast('يرجى إدخال رابط Firebase صحيح يبدأ بـ https://', 'warning');
+                return;
+            }
+            localStorage.setItem(STORAGE_KEYS.FIREBASE_URL, url);
+            closeCloudModal();
+            startCloudPolling();
+
+            // رفع الجلسة الحالية والحضور المحلي للسحابة فوراً
+            const sess = getActiveSession();
+            if (sess) {
+                await pushSessionToCloud(sess);
+                const localAtt = attendees.filter(a => a.sessionId === sess.id);
+                for (const item of localAtt) {
+                    await pushAttendeeToCloud(item);
+                }
+                generateQRCode(sess);
+            }
+            showToast('تم تفعيل المزامنة السحابية وتحديث الباركود بنجاح!', 'success');
+        }
+
+        function disconnectCloud() {
+            localStorage.removeItem(STORAGE_KEYS.FIREBASE_URL);
+            document.getElementById('firebase-url-input').value = '';
+            startCloudPolling();
+            generateQRCode(getActiveSession());
+            closeCloudModal();
+            showToast('تم إلغاء الربط السحابي والعودة للوضع المحلي', 'info');
+        }
+
+        // نظام التبديل بين وضع المدرب والمتدرب مع حماية PIN
+        function requestSwitchMode(targetMode) {
+            if (targetMode === 'attendee') {
+                setAppMode('attendee');
+                return;
+            }
+
+            // إذا كان المتدرب يحاول الدخول للوحة المدرب، نطلب رمز PIN
+            if (currentMode === 'attendee') {
+                pinModalMode = 'unlock';
+                document.getElementById('pin-modal-title').textContent = 'دخول لوحة المدرب (Host)';
+                document.getElementById('pin-modal-desc').textContent = 'أدخل رمز PIN الخاص بالمدرب (الافتراضي: 1234)';
+                document.getElementById('pin-input-field').value = '';
+                document.getElementById('pin-modal').classList.remove('hidden');
+                document.getElementById('pin-input-field').focus();
+            } else {
+                setAppMode('host');
+            }
+        }
+
+        function openPinSettingsModal() {
+            pinModalMode = 'change';
+            document.getElementById('pin-modal-title').textContent = 'تغيير رمز PIN للمدرب';
+            document.getElementById('pin-modal-desc').textContent = 'أدخل الرمز السري الجديد (4 أرقام أو أكثر)';
+            document.getElementById('pin-input-field').value = '';
+            document.getElementById('pin-modal').classList.remove('hidden');
+            document.getElementById('pin-input-field').focus();
+        }
+
+        function closePinModal() {
+            document.getElementById('pin-modal').classList.add('hidden');
+        }
+
+        function confirmPinAction() {
+            const entered = (document.getElementById('pin-input-field').value || '').trim();
+            const savedPin = localStorage.getItem(STORAGE_KEYS.HOST_PIN) || '1234';
+
+            if (pinModalMode === 'unlock') {
+                if (entered === savedPin) {
+                    closePinModal();
+                    setAppMode('host');
+                    showToast('مرحباً بك كابتن سيف في لوحة التحكم', 'success');
+                } else {
+                    showToast('رمز PIN غير صحيح!', 'error');
+                }
+            } else if (pinModalMode === 'change') {
+                if (entered.length < 4) {
+                    showToast('يجب أن يتكون الرمز من 4 أرقام على الأقل', 'warning');
+                    return;
+                }
+                localStorage.setItem(STORAGE_KEYS.HOST_PIN, entered);
+                closePinModal();
+                showToast('تم تحديث رمز PIN بنجاح!', 'success');
+            }
+        }
+
+        function setAppMode(mode) {
+            currentMode = mode;
+            const hostSec = document.getElementById('host-dashboard');
+            const attSec = document.getElementById('attendee-view');
+            const tabHost = document.getElementById('tab-host-btn');
+            const tabAtt = document.getElementById('tab-attendee-btn');
+            const topSwitcher = document.getElementById('top-mode-switcher');
+
+            if (mode === 'host') {
+                hostSec.classList.remove('hidden');
+                attSec.classList.add('hidden');
+                topSwitcher.classList.remove('hidden');
+                tabHost.className = 'flex-1 md:flex-none px-4 py-2 rounded-lg text-sm font-extrabold transition flex items-center justify-center gap-2 bg-red-600 text-white shadow';
+                tabAtt.className = 'flex-1 md:flex-none px-4 py-2 rounded-lg text-sm font-extrabold transition flex items-center justify-center gap-2 text-slate-300 hover:text-white hover:bg-slate-700';
+                refreshAllUI(true);
+            } else {
+                hostSec.classList.add('hidden');
+                attSec.classList.remove('hidden');
+                // إخفاء شريط التبديل العلوي للمكافحين عند دخولهم عبر الباركود لإبقاء الواجهة نظيفة
+                if (paramMode === 'attendee' || paramSession) {
+                    topSwitcher.classList.add('hidden');
+                }
+                tabAtt.className = 'flex-1 md:flex-none px-4 py-2 rounded-lg text-sm font-extrabold transition flex items-center justify-center gap-2 bg-yellow-400 text-slate-950 shadow';
+                tabHost.className = 'flex-1 md:flex-none px-4 py-2 rounded-lg text-sm font-extrabold transition flex items-center justify-center gap-2 text-slate-300 hover:text-white hover:bg-slate-700';
+                refreshAllUI(false);
+            }
+        }
+
+        // الاستماع للتحديثات الفورية بين التبويبات في نفس المتصفح
+        if (broadcastChannel) {
+            broadcastChannel.onmessage = () => {
+                loadLocalData();
+                refreshAllUI(false);
+            };
+        }
+
+        // =========================================================
+        // 9. تشغيل التطبيق عند اكتمال تحميل الصفحة
+        // =========================================================
+        window.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('new-course-date').valueAsDate = new Date();
+            document.getElementById('custom-base-url-input').value = getBaseUrl();
+
+            loadLocalData();
+            checkLocalFileWarning();
+            startCloudPolling();
+
+            if (paramMode === 'attendee' || paramSession) {
+                setAppMode('attendee');
+            } else {
+                setAppMode('host');
+            }
+        });
+    </script>
+</body>
+</html>
